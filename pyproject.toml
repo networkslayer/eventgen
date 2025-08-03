@@ -1,5 +1,5 @@
 [build-system]
-requires = [ "poetry>=1.0.5",]
+requires = ["poetry>=1.0.5", "setuptools>=44.1.1", "wheel"]
 build-backend = "poetry.masonry.api"
 
 [tool.poetry]
@@ -25,7 +25,7 @@ exclude = "/(\n    \\.git\n  | \\.tox\n  | \\.venv\n  | build\n  | dist\n)/\n"
 splunk_eventgen = "splunk_eventgen.__main__:main"
 
 [tool.poetry.dependencies]
-python = "^3.7"
+python = ">=3.7,<3.12"
 docker = "^3.7.3"
 pyOpenSSL = "^19.1.0"
 lxml = "^4.3.5"
@@ -35,9 +35,9 @@ requests-futures = "1.0.0"
 redis = "3.3.10"
 Flask = "^1.0.3"
 ujson = "^2.0.3"
-PyYAML = "^5.3.1"
+PyYAML = "5.3.1"
 jinja2 = "2.10.3"
-urllib3 = "1.24.2"
+urllib3 = ">=1.21.1,<1.25.0 || >1.25.0,<1.25.1 || >1.25.1,<1.26"
 httplib2 = "^0.17.2"
 importlib-metadata = "^1.0.0"
 

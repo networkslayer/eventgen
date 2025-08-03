@@ -14,6 +14,22 @@ The goals of this project:
 * Allow for portability of event generators between applications and allow templates to be quickly adapted between use cases
 * Allow every type of events or transactions to be modeled inside Eventgen
 
+### Installation
+
+For detailed installation instructions, see [INSTALL.md](INSTALL.md).
+
+**Quick Start:**
+```bash
+# Clone and install
+git clone https://github.com/splunk/eventgen.git
+cd eventgen
+poetry install
+poetry shell
+
+# Verify installation
+python -c "import splunk_eventgen; print('Installation successful!')"
+```
+
 ### Downloading a Splunk Eventgen App
 
 Please go to [splunkbase-Eventgen](https://splunkbase.splunk.com/app/1924/#/overview)

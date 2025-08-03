@@ -31,6 +31,8 @@ from splunk_eventgen.lib.logging_config import logger
 
 STANDALONE = False
 
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..'))
+
 
 # 5/10/12 CS Some people consider Singleton to be lazy.  Dunno, I like it for convenience.
 # My general thought on that sort of stuff is if you don't like it, reimplement it.  I'll consider
@@ -456,6 +458,15 @@ class Config(object):
         for stanza in self._confDict:
             stanza_list.append(stanza)
             stanza_map[stanza] = []
+
+        # Patch: Always resolve sampleDir relative to config file directory
+        config_dir = os.path.dirname(os.path.abspath(self.configfile)) if self.configfile else PROJECT_ROOT
+        for stanza in self._confDict:
+            if 'sampleDir' in self._confDict[stanza]:
+                sample_dir = self._confDict[stanza]['sampleDir']
+                if not os.path.isabs(sample_dir):
+                    resolved_path = os.path.abspath(os.path.join(config_dir, sample_dir))
+                    self._confDict[stanza]['sampleDir'] = resolved_path
 
         for stanza, settings in self._confDict.items():
             for stanza_item in stanza_list:

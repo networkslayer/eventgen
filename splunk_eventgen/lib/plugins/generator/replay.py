@@ -104,9 +104,13 @@ class ReplayGenerator(GeneratorPlugin):
                 rpevent["base_time"] = current_event_timestamp
             except Exception:
                 try:
-                    current_event_timestamp = self._sample.getTSFromEvent(
-                        line[self._sample.timeField]
-                    )
+                    # If line is a string (raw sample), pass it directly to getTSFromEvent
+                    if isinstance(line, str):
+                        current_event_timestamp = self._sample.getTSFromEvent(line)
+                    else:
+                        current_event_timestamp = self._sample.getTSFromEvent(
+                            line[self._sample.timeField]
+                        )
                     rpevent["base_time"] = current_event_timestamp
                 except Exception:
                     try:
@@ -115,9 +119,12 @@ class ReplayGenerator(GeneratorPlugin):
                                 self._sample.timeField
                             )
                         )
-                        current_event_timestamp = self._sample.getTSFromEvent(
-                            line["_time"]
-                        )
+                        if isinstance(line, str):
+                            current_event_timestamp = self._sample.getTSFromEvent(line)
+                        else:
+                            current_event_timestamp = self._sample.getTSFromEvent(
+                                line["_time"]
+                            )
                     except Exception:
                         logger.exception("Extracting timestamp from an event failed.")
                         continue

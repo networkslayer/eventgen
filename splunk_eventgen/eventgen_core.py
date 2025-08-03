@@ -10,6 +10,7 @@ import sys
 import time
 from queue import Empty, Queue
 from threading import Event, Thread
+import importlib.util
 
 from splunk_eventgen.lib.eventgenconfig import Config
 from splunk_eventgen.lib.eventgenexceptions import PluginNotLoaded
@@ -18,6 +19,7 @@ from splunk_eventgen.lib.logging_config import logger
 from splunk_eventgen.lib.outputcounter import OutputCounter
 
 FILE_PATH = os.path.dirname(os.path.realpath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(FILE_PATH, '..'))
 EVENTGEN_DIR = os.path.realpath(os.path.join(FILE_PATH, ".."))
 EVENTGEN_ENGINE_CONF_PATH = os.path.abspath(
     os.path.join(FILE_PATH, "default", "eventgen_engine.conf")
@@ -63,65 +65,71 @@ class EventGenerator(object):
         :param configfile:
         :return:
         """
-        # TODO: The old eventgen had strange cli args. We should probably update the module args to match this usage.
-        new_args = {}
-        # this variable can't exist in the config object inputs, due to how it's set with symbols and needs to be
-        # pickable.  We only want to change it to true if it doesn't exist and isn't linked to a egcounter.
-        update_counter = False
-        if "args" in kwargs:
-            args = kwargs["args"]
-            outputer = [
-                key
-                for key in ["keepoutput", "devnull", "modinput"]
-                if getattr(args, key)
-            ]
-            if len(outputer) > 0:
-                new_args["override_outputter"] = outputer[0]
-            if getattr(args, "count"):
-                new_args["override_count"] = args.count
-            if getattr(args, "interval"):
-                new_args["override_interval"] = args.interval
-            if getattr(args, "backfill"):
-                new_args["override_backfill"] = args.backfill
-            if getattr(args, "end"):
-                new_args["override_end"] = args.end
-            if getattr(args, "multiprocess"):
-                new_args["threading"] = "process"
-            if getattr(args, "generators"):
-                new_args["override_generators"] = args.generators
-            if getattr(args, "disableOutputQueue"):
-                new_args["override_outputqueue"] = args.disableOutputQueue
-            if getattr(args, "profiler"):
-                new_args["profiler"] = args.profiler
-            if getattr(args, "sample"):
-                new_args["sample"] = args.sample
-            if getattr(args, "verbosity"):
-                new_args["verbosity"] = args.verbosity
-            if getattr(args, "counter_output"):
-                update_counter = True
+        try:
+            # TODO: The old eventgen had strange cli args. We should probably update the module args to match this usage.
+            new_args = {}
+            # this variable can't exist in the config object inputs, due to how it's set with symbols and needs to be
+            # pickable.  We only want to change it to true if it doesn't exist and isn't linked to a egcounter.
+            
+            update_counter = False
+            if "args" in kwargs:
+                args = kwargs["args"]
+                outputer = [
+                    key
+                    for key in ["keepoutput", "devnull", "modinput"]
+                    if getattr(args, key)
+                ]
+                if len(outputer) > 0:
+                    new_args["override_outputter"] = outputer[0]
+                if getattr(args, "count"):
+                    new_args["override_count"] = args.count
+                if getattr(args, "interval"):
+                    new_args["override_interval"] = args.interval
+                if getattr(args, "backfill"):
+                    new_args["override_backfill"] = args.backfill
+                if getattr(args, "end"):
+                    new_args["override_end"] = args.end
+                if getattr(args, "multiprocess"):
+                    new_args["threading"] = "process"
+                if getattr(args, "generators"):
+                    new_args["override_generators"] = args.generators
+                if getattr(args, "disableOutputQueue"):
+                    new_args["override_outputqueue"] = args.disableOutputQueue
+                if getattr(args, "profiler"):
+                    new_args["profiler"] = args.profiler
+                if getattr(args, "sample"):
+                    new_args["sample"] = args.sample
+                if getattr(args, "verbosity"):
+                    new_args["verbosity"] = args.verbosity
+                if getattr(args, "counter_output"):
+                    update_counter = True
 
-        self.config = Config(configfile, **new_args)
-        self.config.parse()
-        if update_counter:
-            if hasattr(self.config, "outputCounter") and isinstance(
-                self.config.outputCounter, type(None)
-            ):
-                self.config.outputCounter = True
-        self.args.multiprocess = (
-            True if self.config.threading == "process" else self.args.multiprocess
-        )
-        self._reload_plugins()
-        if "args" in kwargs and getattr(kwargs["args"], "generators"):
-            generator_worker_count = kwargs["args"].generators
-            # override the config's generatorWorkers to match what was specified on the cli
-            self.config.generatorWorkers = generator_worker_count
-        else:
-            generator_worker_count = self.config.generatorWorkers
+            self.config = Config(configfile, **new_args)
+            self.config.parse()
+            if update_counter:
+                if hasattr(self.config, "outputCounter") and isinstance(
+                    self.config.outputCounter, type(None)
+                ):
+                    self.config.outputCounter = True
+            self.args.multiprocess = (
+                True if self.config.threading == "process" else self.args.multiprocess
+            )
+            self._reload_plugins()
+            if "args" in kwargs and getattr(kwargs["args"], "generators"):
+                generator_worker_count = kwargs["args"].generators
+                # override the config's generatorWorkers to match what was specified on the cli
+                self.config.generatorWorkers = generator_worker_count
+            else:
+                generator_worker_count = self.config.generatorWorkers
 
-        # TODO: Probably should destroy pools better so processes are cleaned.
-        if self.args.multiprocess:
-            self.kill_processes()
-        self._setup_pools(generator_worker_count)
+            # TODO: Probably should destroy pools better so processes are cleaned.
+            if self.args.multiprocess:
+                self.kill_processes()
+            self._setup_pools(generator_worker_count)
+        except Exception as e:
+            self.logger.error("Failed to load config: {}".format(e))
+            self.logger.exception("Config loading failed")
+            raise
 
     def _reload_plugins(self):
         # Initialize plugins
@@ -130,30 +138,35 @@ class EventGenerator(object):
         try:
             self.config.outputPlugins = {}
             plugins = self._initializePlugins(
-                os.path.join(FILE_PATH, "lib", "plugins", "output"),
+                os.path.join(PROJECT_ROOT, "splunk_eventgen", "lib", "plugins", "output"),
                 self.config.outputPlugins,
                 "output",
             )
             self.config.validOutputModes.extend(plugins)
             self._initializePlugins(
-                os.path.join(FILE_PATH, "lib", "plugins", "generator"),
+                os.path.join(PROJECT_ROOT, "splunk_eventgen", "lib", "plugins", "generator"),
                 self.config.plugins,
                 "generator",
             )
             plugins = self._initializePlugins(
-                os.path.join(FILE_PATH, "lib", "plugins", "rater"),
+                os.path.join(PROJECT_ROOT, "splunk_eventgen", "lib", "plugins", "rater"),
                 self.config.plugins,
                 "rater",
             )
             self.config._complexSettings["rater"] = plugins
+            
+            # Debug: Check what plugins were loaded
+            self.logger.info("Loaded plugins: {}".format(list(self.config.plugins.keys())))
+            self.logger.info("Loaded output plugins: {}".format(list(self.config.outputPlugins.keys())))
         except Exception as e:
             self.logger.exception(str(e))
 
     def _load_custom_plugins(self, PluginNotLoadedException):
         plugintype = PluginNotLoadedException.type
         plugin = PluginNotLoadedException.name
-        bindir = PluginNotLoadedException.bindir
-        plugindir = PluginNotLoadedException.plugindir
+        # Always use absolute path from project root
+        bindir = os.path.join(PROJECT_ROOT, "splunk_eventgen", "bin")
+        plugindir = os.path.join(PROJECT_ROOT, "splunk_eventgen", "lib", "plugins", plugintype)
         pluginsdict = (
             self.config.plugins
             if plugintype in ("generator", "rater")
@@ -416,11 +429,7 @@ class EventGenerator(object):
         syspathset = set(sys.path)
 
         dirname = os.path.abspath(dirname)
-        self.logger.debug("looking for plugin(s) in {}".format(dirname))
         if not os.path.isdir(dirname):
-            self.logger.debug(
-                "directory {} does not exist ... moving on".format(dirname)
-            )
             return ret
 
         # Include all plugin directories in sys.path for includes
@@ -430,34 +439,21 @@ class EventGenerator(object):
 
         # Loop through all files in passed dirname looking for plugins
         for filename in os.listdir(dirname):
-            filename = dirname + os.sep + filename
-
+            filepath = os.path.join(dirname, filename)
             # If the file exists
-            if os.path.isfile(filename):
+            if os.path.isfile(filepath):
                 # Split file into a base name plus extension
-                basename = os.path.basename(filename)
+                basename = os.path.basename(filepath)
                 base, extension = os.path.splitext(basename)
 
                 # If we're a python file and we don't start with _
-                # if extension == ".py" and not basename.startswith("_"):
-                # APPPERF-263: If name param is supplied, only attempt to load
-                # {name}.py from {app}/bin directory
-                if extension == ".py" and (
-                    (name is None and not basename.startswith("_")) or base == name
-                ):
-                    self.logger.debug("Searching for plugin in file '%s'" % filename)
+                if extension == ".py" and ((name is None and not basename.startswith("_")) or base == name):
                     try:
-                        # Import the module
-                        # module = imp.load_source(base, filename)
-
-                        mod_name, mod_path, mod_desc = imp.find_module(base, [dirname])
-                        # TODO: Probably need to adjust module.load() to be added later so this can be pickled.
-                        module = imp.load_module(base, mod_name, mod_path, mod_desc)
+                        # Use importlib to load the module
+                        spec = importlib.util.spec_from_file_location(base, filepath)
+                        module = importlib.util.module_from_spec(spec)
+                        spec.loader.exec_module(module)
                         plugin = module.load()
-
-                        # spec = importlib.util.spec_from_file_location(base, filename)
-                        # plugin = importlib.util.module_from_spec(spec)
-                        # spec.loader.exec_module(plugin)
 
                         # set plugin to something like output.file or generator.default
                         pluginname = plugintype + "." + base
@@ -488,22 +484,19 @@ class EventGenerator(object):
                             self.config._jsonSettings.extend(plugin.jsonSettings)
                         if "complexSettings" in dir(plugin):
                             self.config._complexSettings.update(plugin.complexSettings)
-                    except ValueError:
-                        self.logger.error(
-                            "Error loading plugin '%s' of type '%s'"
-                            % (base, plugintype)
-                        )
-                    except ImportError as ie:
-                        self.logger.warning(
-                            "Could not load plugin: %s, skipping" % base
-                        )
-                        self.logger.exception(ie)
                     except Exception as e:
                         self.logger.exception(str(e))
-                        raise e
+                        # Don't raise the exception, just log it and continue with other plugins
+                        continue
+                else:
+                    pass
         return ret
 
     def start(self, join_after_start=True):
+        if self.config is None:
+            self.logger.error("Config not loaded. Cannot start EventGen.")
+            raise RuntimeError("Config not loaded. Cannot start EventGen.")
+            
         self.stop_request.clear()
         self.started = True
         self.config.stopping = False

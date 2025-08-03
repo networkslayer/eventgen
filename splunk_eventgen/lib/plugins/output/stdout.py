@@ -11,7 +11,13 @@ class StdOutOutputPlugin(OutputPlugin):
 
     def flush(self, q):
         for x in q:
-            print(x.get("_raw", "").rstrip())
+            raw_content = x.get("_raw", "").rstrip()
+            print(raw_content)
+
+    def bulksend(self, events):
+        for event in events:
+            raw_content = event.get("_raw", "").rstrip()
+            print(raw_content)
 
 
 def load():
