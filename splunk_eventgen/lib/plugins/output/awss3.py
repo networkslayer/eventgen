@@ -32,7 +32,7 @@ class AwsS3OutputPlugin(OutputPlugin):
     you will need to supply AWS setting in config file.
     """
 
-    name = "awsS3"
+    name = "awss3"
     useOutputQueue = False
     # MAXQUEUELENGTH = 100
     validSettings = [
@@ -156,6 +156,11 @@ class AwsS3OutputPlugin(OutputPlugin):
             % len(payloadstring)
         )
         records = "".join(payloadstring)
+        
+        # Log performance metrics for high-volume scenarios
+        total_size = len(records.encode('utf-8'))
+        logger.info("Uploading %d events (%d bytes) to S3" % (len(payloadstring), total_size))
+        
         # Different key prefix for different log type
         if self.awsS3eventtype == "elbaccesslog":
             s3keyname = (
@@ -185,15 +190,19 @@ class AwsS3OutputPlugin(OutputPlugin):
             import gzip
             import io
 
-            out = io.StringIO()
+            # Create a BytesIO object for gzip compression
+            out = io.BytesIO()
             with gzip.GzipFile(fileobj=out, mode="w") as f:
-                f.write(records)
-            records = out.getvalue()
+                f.write(records.encode('utf-8'))
+            compressed_data = out.getvalue()
+            logger.info("Compressed size: %d bytes (%.1f%% compression)" % (len(compressed_data), (1 - len(compressed_data)/total_size) * 100))
+            records = compressed_data
         try:
             response = self._client.put_object(
                 Bucket=self.awsS3bucketname, Key=s3keyname, Body=records
             )
             logger.debug("response = %s" % response)
+            logger.info("Successfully uploaded %s (%d bytes)" % (s3keyname, len(records)))
         except Exception as e:
             logger.error("Failed for exception: %s" % e)
             logger.debug("Failed sending events to payload: %s" % (payloadstring))
@@ -206,6 +215,25 @@ class AwsS3OutputPlugin(OutputPlugin):
                 payload = []
                 logger.debug("Currently being called with %d events" % len(q))
                 for event in q:
+                    if event.get("_raw") is None:
+                        logger.error("failure outputting event, does not contain _raw")
+                    else:
+                        payload.append(event["_raw"])
+                logger.debug("Finished processing events, sending all to AWS S3")
+                self._sendPayloads(payload)
+            except Exception as e:
+                import traceback
+
+                logger.error(traceback.print_exc())
+                logger.error("failed sending events, reason: %s " % e)
+
+    def bulksend(self, events):
+        """Send multiple events to S3"""
+        logger.debug("bulksend called on awsS3 plugin with %d events" % len(events))
+        if len(events) > 0:
+            try:
+                payload = []
+                for event in events:
                     if event.get("_raw") is None:
                         logger.error("failure outputting event, does not contain _raw")
                     else:

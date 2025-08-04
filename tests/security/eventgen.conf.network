@@ -1,24 +1,106 @@
 [network]
-sampleDir = .
+sampleDir = ./samples
 backfill = -5s
 sampletype = raw
-outputMode = stdout
+outputMode = awss3
 end = 1
 mode = replay
 autotimestamp = true
 autotimestamps = [["\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\d{2}:\\\\d{2}:\\\\d{2}\\\\.\\\\d{6}", "%Y-%m-%dT%H:%M:%S.%f"]]
 
 
+# S3 Configuration - Optimized for High Volume
+awsS3BucketName = eventgen-logs
+awsRegion = eu-west-2
+awsS3ObjectPrefix = eventgen/network/
+awsS3ObjectSuffix = .csv.gz
+awsS3EventPerKey = 10000
+awsS3CompressionType = gz
+
 token.0.token = \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}
 token.0.replacementType = replaytimestamp
 token.0.replacement = %Y-%m-%dT%H:%M:%S.%f
 
-#token.1.token = @@integer
-#token.1.replacementType = random
-#token.1.replacement = integer[0:10]
+# Randomize usernames
+token.1.token = YYYYYYYYYY
+token.1.replacementType = random
+token.1.replacement = string[PROD-POS-002,ACME-003,ACME-001,COREDEV-005,COREDEV-003,ops-sys-003,PROD-POS-004,BUSDEV-005,PROD-MFS-004,BUSDEV-008,ops-sys-002]
 
-# replace server name
-token.1.token = (YYYYYYYYYY)
-token.1.replacementType = file
-token.1.replacement = splunk_eventgen/samples/hostname.sample
-#tests/sample_eventgen_conf/perf/weblog/webhosts.sample
+
+[database]
+sampleDir = ./samples
+backfill = -5s
+sampletype = raw
+outputMode = awss3
+end = 1
+mode = replay
+autotimestamp = true
+autotimestamps = [["\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\d{2}:\\\\d{2}:\\\\d{2}\\\\.\\\\d{6}", "%Y-%m-%dT%H:%M:%S.%f"]]
+
+
+awsS3BucketName = eventgen-logs
+awsRegion = eu-west-2
+awsS3ObjectPrefix = eventgen/database/
+awsS3ObjectSuffix = .csv.gz
+awsS3EventPerKey = 10000
+awsS3CompressionType = gz
+
+token.0.token = \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}
+token.0.replacementType = replaytimestamp
+token.0.replacement = %Y-%m-%dT%H:%M:%S.%f
+
+[firewall]
+sampleDir = ./samples
+backfill = -5s
+sampletype = raw
+outputMode = awss3
+end = 1
+mode = replay
+autotimestamp = true
+autotimestamps = [["\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\d{2}:\\\\d{2}:\\\\d{2}\\\\.\\\\d{6}", "%Y-%m-%dT%H:%M:%S.%f"]]
+
+
+# S3 Configuration - Optimized for High Volume
+awsS3BucketName = eventgen-logs
+awsRegion = eu-west-2
+awsS3ObjectPrefix = eventgen/firewall/
+awsS3ObjectSuffix = .csv.gz
+awsS3EventPerKey = 10000
+awsS3CompressionType = gz
+
+token.0.token = \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}
+token.0.replacementType = replaytimestamp
+token.0.replacement = %Y-%m-%dT%H:%M:%S.%f
+
+# Randomize source IPs in firewall logs
+token.1.token = 192\.168\.1\.\d{3}
+token.1.replacementType = random
+token.1.replacement = ip[10.0.0.0/8]
+
+[webserver]
+sampleDir = ./samples
+backfill = -5s
+sampletype = raw
+outputMode = awss3
+end = 1
+mode = replay
+autotimestamp = true
+autotimestamps = [["\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\d{2}:\\\\d{2}:\\\\d{2}\\\\.\\\\d{6}", "%Y-%m-%dT%H:%M:%S.%f"]]
+
+
+# S3 Configuration - Optimized for High Volume
+awsS3BucketName = eventgen-logs
+awsRegion = eu-west-2
+awsS3ObjectPrefix = eventgen/webserver/
+awsS3ObjectSuffix = .csv.gz
+awsS3EventPerKey = 10000
+awsS3CompressionType = gz
+
+token.0.token = \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}
+token.0.replacementType = replaytimestamp
+token.0.replacement = %Y-%m-%dT%H:%M:%S.%f
+
+# Randomize IP addresses in webserver logs
+token.1.token = 192\.168\.1\.\d{3}
+token.1.replacementType = random
+token.1.replacement = ip[10.0.0.0/8]
